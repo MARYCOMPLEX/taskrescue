@@ -1,0 +1,52 @@
+[package]
+name = "taskrescue"
+version = "0.1.0"
+edition = "2024"
+description = "Native Win32 emergency task manager with local process attribution and a read-only AI diagnostic advisor."
+license = "MIT"
+repository = "https://github.com/MARYCOMPLEX/taskrescue"
+homepage = "https://github.com/MARYCOMPLEX/taskrescue"
+readme = "README.md"
+keywords = ["windows", "task-manager", "win32", "process-monitor", "diagnostics"]
+categories = ["os::windows-apis", "command-line-utilities"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_GdiPlus",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Credentials",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Performance",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_System_ProcessStatus",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
