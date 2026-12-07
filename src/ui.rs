@@ -42,20 +42,21 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     ES_AUTOHSCROLL, ES_PASSWORD, FindWindowW, GetClientRect, GetCursorPos, GetMessageW,
     GetSystemMetrics, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, HICON, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT,
-    HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_HAND,
-    IDI_APPLICATION, IMAGE_ICON, IsIconic, IsWindowVisible, IsZoomed, KillTimer, LR_DEFAULTCOLOR,
-    LR_SHARED, LoadCursorW, LoadIconW, LoadImageW, MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG,
-    MSGFLT_ALLOW, MoveWindow, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, RegisterClassExW,
-    SM_CXFRAME, SM_CXICON, SM_CXPADDEDBORDER, SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN,
-    SM_CYSMICON, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetCursor,
-    SetForegroundWindow, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, TPM_BOTTOMALIGN,
-    TPM_LEFTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND,
-    WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ENDSESSION, WM_ERASEBKGND, WM_HOTKEY,
-    WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_NCCALCSIZE, WM_NCHITTEST, WM_PAINT, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFONT, WM_SETICON,
-    WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_MAXIMIZEBOX,
-    WS_MINIMIZEBOX, WS_POPUP, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE,
+    HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG,
+    ICON_SMALL, IDC_ARROW, IDC_HAND, IDI_APPLICATION, IMAGE_ICON, IsIconic, IsWindowVisible,
+    IsZoomed, KillTimer, LR_DEFAULTCOLOR, LR_SHARED, LoadCursorW, LoadIconW, LoadImageW,
+    MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG, MSGFLT_ALLOW, MoveWindow, NCCALCSIZE_PARAMS,
+    PostMessageW, PostQuitMessage, RegisterClassExW, SM_CXFRAME, SM_CXICON, SM_CXPADDEDBORDER,
+    SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN, SM_CYSMICON, SW_HIDE, SW_MAXIMIZE,
+    SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SendMessageW, SetCursor, SetForegroundWindow, SetTimer, SetWindowPos,
+    SetWindowTextW, ShowWindow, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED,
+    WM_ENDSESSION, WM_ERASEBKGND, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCALCSIZE, WM_NCHITTEST, WM_PAINT, WM_RBUTTONUP,
+    WM_SETCURSOR, WM_SETFONT, WM_SETICON, WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_CHILD,
+    WS_CLIPCHILDREN, WS_EX_APPWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_TABSTOP,
+    WS_THICKFRAME, WS_VISIBLE,
 };
 
 use crate::agent::{AgentEvent, AgentHandle, build_outbound_preview};
@@ -333,7 +334,7 @@ pub fn run_app(cfg: AppConfig) -> Result<(), String> {
     ));
     let hwnd = unsafe {
         CreateWindowExW(
-            0,
+            WS_EX_APPWINDOW,
             class_name.as_ptr(),
             title.as_ptr(),
             WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN,
@@ -1329,8 +1330,7 @@ fn execute_proposal_suspend(idx: usize) {
         }
         let still_alive =
             d.vm.snapshot()
-                .map(|s| s.by_key.contains_key(&prop.key))
-                .unwrap_or(false);
+                .is_some_and(|s| s.by_key.contains_key(&prop.key));
         if !still_alive {
             d.status_message = if is_zh() {
                 format!(
@@ -1398,7 +1398,8 @@ fn show_and_focus_window(summon_start: Option<Instant>) {
         } else {
             ShowWindow(u.hwnd, SW_SHOW);
         }
-        SetWindowPos(u.hwnd, null_mut(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+        SetWindowPos(u.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+        SetWindowPos(u.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
         SetForegroundWindow(u.hwnd);
         SetFocus(u.hwnd);
         RedrawWindow(u.hwnd, null(), null_mut(), RDW_INVALIDATE | RDW_UPDATENOW);
@@ -1941,7 +1942,7 @@ fn begin_exit() {
 }
 
 fn cleanup_all_resources() {
-    let hwnd = ui().map(|u| u.hwnd).unwrap_or(null_mut());
+    let hwnd = ui().map_or(null_mut(), |u| u.hwnd);
     let data = APP_DATA.with(|cell| cell.borrow_mut().take());
     if let Some(mut d) = data {
         if d.hotkey_registered && !hwnd.is_null() {
@@ -2212,7 +2213,6 @@ fn handle_app_shortcut(msg: &MSG) -> bool {
     if payload_open {
         if vk == VK_ESCAPE || vk == VK_RETURN {
             close_payload_preview_modal();
-            return true;
         }
         return true;
     }
@@ -2232,11 +2232,8 @@ fn handle_app_shortcut(msg: &MSG) -> bool {
     if let Some(Some(default_tree)) = modal_info {
         if vk == VK_ESCAPE {
             close_kill_modal();
-            return true;
-        }
-        if vk == VK_RETURN {
+        } else if vk == VK_RETURN {
             confirm_modal_execute(default_tree);
-            return true;
         }
         return true;
     }

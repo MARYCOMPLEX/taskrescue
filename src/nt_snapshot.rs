@@ -324,8 +324,9 @@ fn decode_image_name(
 
     let slice = &buf[rel_start..rel_end];
     let mut utf16 = Vec::with_capacity(byte_len / 2);
-    for chunk in slice.chunks_exact(2) {
-        utf16.push(u16::from_le_bytes([chunk[0], chunk[1]]));
+    let (chunks, _) = slice.as_chunks::<2>();
+    for &chunk in chunks {
+        utf16.push(u16::from_le_bytes(chunk));
     }
     // Strip trailing NULs if any.
     while utf16.last() == Some(&0) {

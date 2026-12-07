@@ -1318,8 +1318,9 @@ fn read_remote_utf16(handle: HANDLE, us: RemoteUnicodeString) -> Option<String> 
         return None;
     }
     let mut units = Vec::with_capacity(read_bytes / 2);
-    for ch in raw[..read_bytes].chunks_exact(2) {
-        units.push(u16::from_le_bytes([ch[0], ch[1]]));
+    let (chunks, _) = raw[..read_bytes].as_chunks::<2>();
+    for &ch in chunks {
+        units.push(u16::from_le_bytes(ch));
     }
     while units.last() == Some(&0) {
         units.pop();
