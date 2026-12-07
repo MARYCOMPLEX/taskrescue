@@ -37,24 +37,25 @@ use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, EN_CHANGE, ES_AUTOHSCROLL, ES_PASSWORD, FindWindowW, GetClientRect,
-    GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW,
-    GetWindowTextW, HICON, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT,
-    HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_HAND,
+    AllowSetForegroundWindow, AppendMenuW, ChangeWindowMessageFilterEx, CreatePopupMenu,
+    CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, DispatchMessageW, EN_CHANGE,
+    ES_AUTOHSCROLL, ES_PASSWORD, FindWindowW, GetClientRect, GetCursorPos, GetMessageW,
+    GetSystemMetrics, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, HICON, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT,
+    HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_HAND,
     IDI_APPLICATION, IMAGE_ICON, IsIconic, IsWindowVisible, IsZoomed, KillTimer, LR_DEFAULTCOLOR,
-    LR_SHARED, LoadCursorW, LoadIconW, LoadImageW, MF_SEPARATOR, MF_STRING, MSG, MoveWindow,
-    NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, RegisterClassExW, SM_CXFRAME, SM_CXICON,
-    SM_CXPADDEDBORDER, SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN, SM_CYSMICON, SW_HIDE,
-    SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetCursor, SetForegroundWindow, SetTimer, SetWindowPos,
-    SetWindowTextW, ShowWindow, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu,
-    TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED,
-    WM_ENDSESSION, WM_ERASEBKGND, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCALCSIZE, WM_NCHITTEST, WM_PAINT, WM_RBUTTONUP,
-    WM_SETCURSOR, WM_SETFONT, WM_SETICON, WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_CHILD,
-    WS_CLIPCHILDREN, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_TABSTOP, WS_THICKFRAME,
-    WS_VISIBLE,
+    LR_SHARED, LoadCursorW, LoadIconW, LoadImageW, MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG,
+    MSGFLT_ALLOW, MoveWindow, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, RegisterClassExW,
+    SM_CXFRAME, SM_CXICON, SM_CXPADDEDBORDER, SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN,
+    SM_CYSMICON, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetCursor,
+    SetForegroundWindow, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, TPM_BOTTOMALIGN,
+    TPM_LEFTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND,
+    WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ENDSESSION, WM_ERASEBKGND, WM_HOTKEY,
+    WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_NCCALCSIZE, WM_NCHITTEST, WM_PAINT, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFONT, WM_SETICON,
+    WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_MAXIMIZEBOX,
+    WS_MINIMIZEBOX, WS_POPUP, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE,
 };
 
 use crate::agent::{AgentEvent, AgentHandle, build_outbound_preview};
@@ -74,6 +75,10 @@ use crate::model::{
 use crate::ops::{OpCommand, OpEvent, OpsHandle};
 use crate::privacy::{load_ai_config, load_api_key, save_ai_config, save_api_key};
 use crate::sampler::SamplerHandle;
+use crate::system_integration::{
+    TaskMgrToggleOutcome, is_autostart_enabled, is_taskmgr_replaced,
+    request_elevated_taskmgr_toggle, set_autostart, set_taskmgr_replacement_direct,
+};
 use crate::theme::{Color, Theme, ThemeMode, detect_windows_theme};
 use crate::tools::ToolContext;
 use crate::view_model::{DisplayRow, SelectedTarget, ViewModel};
@@ -117,6 +122,8 @@ const IDM_TRAY_STALL_5S: usize = 2004;
 const IDM_TRAY_EXIT: usize = 2005;
 const IDM_TRAY_AI_DRAWER: usize = 2006;
 const IDM_TRAY_AI_SETTINGS: usize = 2007;
+const IDM_TRAY_AUTOSTART: usize = 2008;
+const IDM_TRAY_REPLACE_TASKMGR: usize = 2009;
 
 const IDM_CTX_KILL: usize = 2101;
 const IDM_CTX_KILL_TREE: usize = 2102;
@@ -229,15 +236,27 @@ pub fn run_app(cfg: AppConfig) -> Result<(), String> {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
 
-    // Single-instance guard
+    // Single-instance guard: wake the resident tray instance cleanly (including across
+    // IFEO Task Manager launches or integrity boundaries) instead of spawning duplicates.
     let mutex_name = to_wide(SINGLE_INSTANCE_MUTEX);
     let mutex_handle: HANDLE = unsafe { CreateMutexW(null(), 0, mutex_name.as_ptr()) };
     if !mutex_handle.is_null() && unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        let cls = to_wide(WINDOW_CLASS);
-        let existing = unsafe { FindWindowW(cls.as_ptr(), null()) };
-        if !existing.is_null() {
-            unsafe {
-                PostMessageW(existing, WM_APP_SHOW_WINDOW, 0, 0);
+        if !cfg.start_hidden {
+            let cls = to_wide(WINDOW_CLASS);
+            for _ in 0..10 {
+                let existing = unsafe { FindWindowW(cls.as_ptr(), null()) };
+                if !existing.is_null() {
+                    let mut existing_pid: u32 = 0;
+                    unsafe {
+                        GetWindowThreadProcessId(existing, &mut existing_pid);
+                        if existing_pid != 0 {
+                            AllowSetForegroundWindow(existing_pid);
+                        }
+                        PostMessageW(existing, WM_APP_SHOW_WINDOW, 0, 0);
+                    }
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(30));
             }
         }
         unsafe { CloseHandle(mutex_handle) };
@@ -340,6 +359,8 @@ pub fn run_app(cfg: AppConfig) -> Result<(), String> {
     unsafe {
         SendMessageW(hwnd, WM_SETICON, ICON_BIG as WPARAM, icon_big as LPARAM);
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL as WPARAM, icon_small as LPARAM);
+        // Allow single-instance wakeup across integrity boundaries (for example IFEO launch).
+        let _ = ChangeWindowMessageFilterEx(hwnd, WM_APP_SHOW_WINDOW, MSGFLT_ALLOW, null_mut());
     }
 
     // Native Windows 11 rounded corners + soft DWM drop shadow on our borderless window.
@@ -633,7 +654,10 @@ fn add_tray_icon(hwnd: HWND, icon: HICON, hotkey_label: &str) -> bool {
     nid.uCallbackMessage = WM_APP_TRAY_ICON;
     nid.hIcon = icon;
 
-    let tip = format!("TaskRescue 急救任务管理器 ({hotkey_label})");
+    let tip = format!(
+        "{} ({hotkey_label})",
+        tr("TaskRescue 急救任务管理器", "TaskRescue Task Manager")
+    );
     let tip_w: Vec<u16> = tip.encode_utf16().collect();
     let max_copy = tip_w.len().min(nid.szTip.len() - 1);
     nid.szTip[..max_copy].copy_from_slice(&tip_w[..max_copy]);
@@ -1943,6 +1967,82 @@ fn cleanup_all_resources() {
     }
 }
 
+fn toggle_autostart_action() {
+    let target = !is_autostart_enabled();
+    let msg = match set_autostart(target, None) {
+        Ok(()) => {
+            if target {
+                tr(
+                    "已开启开机自启（登录时静默驻留系统托盘）",
+                    "Start with Windows enabled (launches minimized to tray)",
+                )
+                .to_string()
+            } else {
+                tr("已关闭开机自启", "Start with Windows disabled").to_string()
+            }
+        }
+        Err(e) => {
+            if is_zh() {
+                format!("修改开机自启失败：{e}")
+            } else {
+                format!("Failed to update Start with Windows: {e}")
+            }
+        }
+    };
+    with_data(|d| d.status_message = msg);
+    request_repaint();
+}
+
+fn toggle_replace_taskmgr_action(hwnd: HWND) {
+    let target = !is_taskmgr_replaced();
+    let msg = match set_taskmgr_replacement_direct(target, None) {
+        Ok(TaskMgrToggleOutcome::Applied | TaskMgrToggleOutcome::AlreadyInState) => {
+            if target {
+                tr(
+                    "已接管系统「任务管理器」入口（任务栏右键或 Ctrl+Shift+Esc 将打开 TaskRescue）",
+                    "Windows Task Manager replaced (taskbar menu and Ctrl+Shift+Esc now open TaskRescue)",
+                )
+                .to_string()
+            } else {
+                tr(
+                    "已恢复系统原版「任务管理器」入口",
+                    "Restored default Windows Task Manager",
+                )
+                .to_string()
+            }
+        }
+        Ok(TaskMgrToggleOutcome::ElevationRequired) => {
+            match request_elevated_taskmgr_toggle(hwnd as isize, target) {
+                Ok(()) => {
+                    if target {
+                        tr(
+                            "已提交管理员授权以接管系统「任务管理器」入口",
+                            "Elevation requested to replace Windows Task Manager",
+                        )
+                        .to_string()
+                    } else {
+                        tr(
+                            "已提交管理员授权以恢复系统原版「任务管理器」",
+                            "Elevation requested to restore Windows Task Manager",
+                        )
+                        .to_string()
+                    }
+                }
+                Err(e) => e,
+            }
+        }
+        Err(e) => {
+            if is_zh() {
+                format!("更新任务管理器接管失败：{e}")
+            } else {
+                format!("Failed to update Task Manager replacement: {e}")
+            }
+        }
+    };
+    with_data(|d| d.status_message = msg);
+    request_repaint();
+}
+
 fn show_tray_menu(hwnd: HWND) {
     let menu = unsafe { CreatePopupMenu() };
     if menu.is_null() {
@@ -1983,6 +2083,13 @@ fn show_tray_menu(hwnd: HWND) {
         "模拟采样停顿 5 秒（测试不阻塞）",
         "Simulate 5s Sampler Stall",
     ));
+    let autostart_on = is_autostart_enabled();
+    let autostart_lbl = to_wide(tr("开机自启（静默驻留托盘）", "Start with Windows (Tray)"));
+    let taskmgr_on = is_taskmgr_replaced();
+    let taskmgr_lbl = to_wide(tr(
+        "接管系统「任务管理器」入口",
+        "Replace Windows Task Manager",
+    ));
     let exit_lbl = to_wide(tr("退出 TaskRescue", "Quit TaskRescue"));
 
     unsafe {
@@ -1992,8 +2099,21 @@ fn show_tray_menu(hwnd: HWND) {
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         AppendMenuW(menu, MF_STRING, IDM_TRAY_HUD, hud_lbl.as_ptr());
         AppendMenuW(menu, MF_STRING, IDM_TRAY_THEME, theme_lbl.as_ptr());
-        AppendMenuW(menu, MF_STRING, IDM_TRAY_STALL_5S, stall_lbl.as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        AppendMenuW(
+            menu,
+            MF_STRING | if autostart_on { MF_CHECKED } else { 0 },
+            IDM_TRAY_AUTOSTART,
+            autostart_lbl.as_ptr(),
+        );
+        AppendMenuW(
+            menu,
+            MF_STRING | if taskmgr_on { MF_CHECKED } else { 0 },
+            IDM_TRAY_REPLACE_TASKMGR,
+            taskmgr_lbl.as_ptr(),
+        );
+        AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        AppendMenuW(menu, MF_STRING, IDM_TRAY_STALL_5S, stall_lbl.as_ptr());
         AppendMenuW(menu, MF_STRING, IDM_TRAY_EXIT, exit_lbl.as_ptr());
 
         let mut pt = POINT { x: 0, y: 0 };
@@ -4973,6 +5093,8 @@ unsafe extern "system" fn wnd_proc(
                     toggle_hud_action();
                 }
                 IDM_TRAY_THEME => toggle_theme_action(),
+                IDM_TRAY_AUTOSTART => toggle_autostart_action(),
+                IDM_TRAY_REPLACE_TASKMGR => toggle_replace_taskmgr_action(hwnd),
                 IDM_TRAY_STALL_5S => inject_stall_5s_action(),
                 IDM_TRAY_EXIT => begin_exit(),
                 IDM_CTX_AI_EXPLAIN => {
@@ -4981,8 +5103,11 @@ unsafe extern "system" fn wnd_proc(
                         toggle_ai_drawer_action();
                     }
                     trigger_ai_analysis(
-                        "解释当前选中进程属于我的哪项工作，停掉会影响什么，并说明还缺什么证据。"
-                            .into(),
+                        tr(
+                            "简要说明当前选中进程属于哪项工作，以及停止它可能带来的影响。",
+                            "Briefly explain what work the selected process belongs to and what stopping it would affect.",
+                        )
+                        .into(),
                         "explain_selected",
                     );
                 }

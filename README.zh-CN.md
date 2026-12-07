@@ -86,7 +86,21 @@ taskrescue.exe [OPTIONS]
   --light                    强制使用浅色主题
   --lang <zh|en>             覆盖系统语言检测（强制中文或英文界面）
   --stall-sampler-ms <MS>    启动时注入一次性采样停顿，用于验证界面响应隔离性
+
+系统集成命令（无界面执行后立即退出）:
+  --install-autostart        写入 HKCU 开机自启（--tray 静默驻留托盘，无需管理员权限）
+  --uninstall-autostart      取消 HKCU 开机自启
+  --replace-taskmgr          通过 IFEO 接管系统 taskmgr.exe 入口（需管理员权限）
+  --restore-taskmgr          移除 IFEO 重定向，恢复系统原版任务管理器（需管理员权限）
+  --exe <PATH>               可选，为 --install-autostart / --replace-taskmgr 指定目标 exe 路径
 ```
+
+## Windows 系统集成
+
+以下两项功能均可在托盘图标右键菜单中勾选开关，也可通过命令行配置：
+
+- **开机自启（静默驻留托盘）**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\TaskRescue` 为 `"<exe>" --tray`，无需管理员权限。
+- **接管系统「任务管理器」入口**：采用与 Microsoft Sysinternals Process Explorer 相同的官方 IFEO 机制（`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe` 下的 `Debugger` 值）。开启后，右键任务栏空白处点击「任务管理器」或按下 `Ctrl+Shift+Esc` 将直接瞬时唤起后台驻留的 TaskRescue 实例；取消勾选即可完整清除注册表项并恢复系统原版任务管理器。仅在切换此项时触发一次 UAC 管理员授权，软件平时仍以普通权限运行。
 
 ---
 

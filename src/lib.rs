@@ -9,6 +9,7 @@ pub mod nt_snapshot;
 pub mod ops;
 pub mod privacy;
 pub mod sampler;
+pub mod system_integration;
 pub mod theme;
 pub mod tools;
 pub mod ui;

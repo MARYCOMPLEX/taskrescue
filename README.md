@@ -86,7 +86,21 @@ Options:
   --light                    Force Light theme
   --lang <zh|en>             Override system UI language detection
   --stall-sampler-ms <MS>    Inject a one-shot sampler stall on startup for responsiveness testing
+
+System Integration Commands (headless, exit immediately):
+  --install-autostart        Register HKCU login auto-start (--tray, no UAC required)
+  --uninstall-autostart      Remove HKCU login auto-start
+  --replace-taskmgr          Redirect Windows Task Manager (IFEO taskmgr.exe Debugger; requires Administrator)
+  --restore-taskmgr          Restore default Windows Task Manager (removes IFEO entry; requires Administrator)
+  --exe <PATH>               Optional target executable path for --install-autostart / --replace-taskmgr
 ```
+
+## Windows System Integration
+
+Both integration options can be toggled directly from the system tray right-click menu or via CLI:
+
+- **Start with Windows (Tray)**: Writes `"<exe>" --tray` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\TaskRescue`. No administrator privileges required.
+- **Replace Windows Task Manager**: Uses Windows' official Image File Execution Options (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe`, `Debugger` value), the same mechanism used by Microsoft Sysinternals Process Explorer. Once enabled, clicking **Task Manager** in the Windows 11 taskbar right-click menu or pressing `Ctrl+Shift+Esc` immediately wakes the resident TaskRescue instance. Toggling it off removes the IFEO entry and restores default Windows Task Manager. Enabling or restoring this setting requests a one-time UAC elevation while keeping normal TaskRescue execution at standard user privileges.
 
 ---
 

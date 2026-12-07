@@ -113,3 +113,12 @@ The agent exposes seven read-only functions via OpenAI function-calling schema:
   - English UI: prefers `Segoe UI Variable Text` / `Segoe UI Variable Display` -> `Segoe UI`.
   - Tabular ASCII numerics (PID, CPU%, RAM, I/O): prefers `Cascadia Mono` -> `Consolas`, never applied to strings containing CJK glyphs so Windows GDI does not fall back to raster/SimSun fonts.
 - **Dual clipping**: `Painter::set_clip` synchronizes both GDI+ (`GdipSetClipRectI`) and GDI (`SelectClipRgn`) clip regions so scrollable cards and text never bleed across panel boundaries.
+
+---
+
+## 8. Windows System Integration (`src/system_integration.rs`)
+
+- **Auto-start (`HKCU`)**: Writes `"<exe>" --tray` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\TaskRescue`. No UAC required.
+- **Task Manager Replacement (`HKLM` IFEO)**: Writes `"<exe>"` to `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe` (`Debugger`, accessed with `KEY_WOW64_64KEY`). When toggled from a standard-privilege tray menu, TaskRescue delegates only the single registry update through `ShellExecuteW(..., "runas", ...)` running `--replace-taskmgr` or `--restore-taskmgr`. Restoring deletes `Debugger` and removes the `taskmgr.exe` key when empty.
+- **Cross-IL single-instance wakeup**: The primary window permits `WM_APP_SHOW_WINDOW` via `ChangeWindowMessageFilterEx(MSGFLT_ALLOW)`. Secondary visible launches (such as IFEO redirects from the taskbar menu or `Ctrl+Shift+Esc`) detect `ERROR_ALREADY_EXISTS` on `Local\TaskRescue_SingleInstance_Mutex_v1`, call `AllowSetForegroundWindow`, post `WM_APP_SHOW_WINDOW`, and exit immediately. Duplicate `--tray` launches exit silently without raising the window.
+
